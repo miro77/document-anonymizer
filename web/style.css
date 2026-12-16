@@ -26,6 +26,7 @@ section { background: #fff; border: 1px solid var(--line); border-radius: 8px; p
 h2 { font-size: 15px; margin: 0 0 12px; }
 footer { padding: 0 20px 20px; color: var(--muted); font-size: 13px; }
 .muted { color: var(--muted); font-size: 13px; }
+footer a { color: inherit; }
 
 .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.15); }
 .pill.ready { background: #2e7d4f; }

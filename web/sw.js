@@ -7,7 +7,11 @@ const SHELL = `shell-${VERSION}`;
 const FILES = __FILES__;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser's HTTP cache: hosts like GitHub Pages
+  // let it keep files for minutes, and a new version must not be cached from
+  // a mix of old and new files.
+  const requests = FILES.map((url) => new Request(url, { cache: "reload" }));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(requests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

@@ -10,6 +10,11 @@ installed from the browser like an app.
 It is written for German, French and Swiss documents. The rules cover German
 and French; the model, MASCHERA's, also reads Italian and English.
 
+**Use it:** https://miro77.github.io/document-anonymizer/ (Chrome, Edge or
+Firefox on a desktop). The first visit downloads about 380 MB, mostly the
+model, which the browser then keeps; after that it starts in a few seconds,
+also offline.
+
 ## What it finds
 
 | Kind | How | Examples |
@@ -166,10 +171,35 @@ has a model. `--out file.docx` keeps the result to open in Word.
 
 ## Deploy
 
-Any static HTTPS server. `nginx.conf` is an example with the headers that
-matter: the Content-Security-Policy allows the page to load its own files and
-connect nowhere else, so documents can't be sent away even by injected
-script. `serve-web.py` sends the same headers for development.
+### GitHub Pages
+
+`.github/workflows/pages.yml` publishes the app to
+https://miro77.github.io/document-anonymizer/ on every push to `main` (and
+by hand: Actions → Pages → Run workflow). It exports the model, fetches the
+OCR files, runs the unit tests, builds `dist/`, runs the smoke test with the
+model, and deploys `dist/`. The model is not in git: at 310 MB it is over
+GitHub's file size limit. The workflow exports it once (about 10 minutes:
+PyTorch and the 1.2 GB model are downloaded) and keeps it in the Actions
+cache until the export scripts change.
+
+To set it up in a fork: Settings → Pages → Build and deployment → Source:
+GitHub Actions. The app works under any path, since all its URLs are
+relative.
+
+GitHub Pages can't send headers, so the Content-Security-Policy is a
+`<meta>` tag in `index.html`: the page can load its own files and connect
+nowhere else, so documents can't be sent away even by injected script. It
+covers the page, not the two web workers, which run only the app's own code;
+`frame-ancestors` (no embedding in other sites) only works as a header.
+GitHub Pages allows a site of 1 GB (this one is about 380 MB) and about
+100 GB of traffic a month, which is some 250 first visits; returning visitors
+load nothing new until the next version.
+
+### Other servers
+
+Any static HTTPS server. `nginx.conf` is an example that also sends the
+policy and the other headers that matter as HTTP headers. `serve-web.py`
+sends the same headers for development.
 
 Installation works in Chrome and Edge (install button, or address bar), on
 Android (browser menu → Install app) and on iOS/iPadOS (Safari → Share → Add
@@ -183,6 +213,7 @@ anon-core/      the anonymizer: rules.rs (from Presidio), tlds.rs (its domain li
                 tokenizers), docx.rs, placeholders in lib.rs
 anon-web/       wasm-bindgen API for the browser (Engine: loadModel, anonymizeText, anonymizeDocx,
                 anonymizeWords for OCR)
+.github/        workflow that builds, tests and publishes the app to GitHub Pages
 web/            the PWA: page, worker running the wasm, ocr.js (Tesseract.js, black boxes),
                 service worker, manifest, icons
 ocr/            package.json and lock file of Tesseract.js and its language data
@@ -216,9 +247,13 @@ THIRD_PARTY_NOTICES.md  licenses of Presidio, MASCHERA's model and Tesseract
   sample document, pasted text, and a restart with the server down, which
   runs from the service worker's cache. In Chromium the sample takes 4.8 s,
   and the sample screenshot 2.4 s (OCR and detection).
-  Not yet tested in Firefox, Safari or on a phone.
+  Firefox 161 (headless) works too, in a private window and over plain http.
+  Not yet tested in Safari or on a phone.
 - In a private window Chromium refuses to keep the 309 MB model in the Cache
   API. The model still runs, but it is downloaded again each time.
+- After a new version is published, a page that is open reloads onto it as
+  soon as no document is open in it; the new model, if it changed, is
+  downloaded once more.
 - The UI is in English.
 
 ## License

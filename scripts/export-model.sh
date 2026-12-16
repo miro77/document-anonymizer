@@ -22,7 +22,10 @@ venv="${ANON_VENV:-$HOME/.local/share/document-anonymizer/model-venv}"
 if [ ! -x "$venv/bin/python" ]; then
   python3 -m venv "$venv"
   "$venv/bin/pip" install --quiet --upgrade pip
-  "$venv/bin/pip" install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-  "$venv/bin/pip" install --quiet transformers sentencepiece protobuf onnx onnxruntime
+  # The versions the export was tested with (Python 3.14); others may export
+  # a different graph.
+  "$venv/bin/pip" install --quiet torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+  "$venv/bin/pip" install --quiet transformers==5.27.1 tokenizers==0.23.3 huggingface_hub==2.7.0 \
+    safetensors==0.8.0 sentencepiece==0.2.3 protobuf==7.37.0 numpy==2.5.5 onnx==1.23.2 onnxruntime==1.32.0
 fi
 "$venv/bin/python" -I scripts/export_model.py "$model" models

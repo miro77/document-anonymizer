@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- The same policy as serve-web.py and nginx.conf send as a header, for
+       hosts that can't send headers (GitHub Pages). frame-ancestors only
+       works as a header. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Document Anonymizer</title>
   <meta name="description" content="Replaces names, addresses, IDs and other personal data in Word and text documents and images, on this device.">
@@ -71,6 +75,10 @@
   <footer>
     <p>Documents are processed on this device and never sent anywhere. Check the result before you share it: no detector finds everything.
       Placeholders count as pseudonymization under GDPR, not anonymization.</p>
+    <p><a href="https://github.com/miro77/document-anonymizer">Source code</a> ·
+      <a href="https://github.com/miro77/document-anonymizer/blob/main/LICENSE">License (Apache 2.0)</a> ·
+      <a href="https://github.com/miro77/document-anonymizer/blob/main/THIRD_PARTY_NOTICES.md">Third-party licenses</a>:
+      Presidio's rules, MASCHERA's model, Tesseract.</p>
   </footer>
 </body>
 </html>

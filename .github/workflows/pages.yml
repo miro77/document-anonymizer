@@ -1,0 +1,96 @@
+# Builds the app with the model and OCR, tests it, and publishes dist/ to
+# GitHub Pages: https://miro77.github.io/document-anonymizer/
+#
+# Needs Settings → Pages → Build and deployment → Source: GitHub Actions.
+# The model is exported once and then comes from the cache, until the export
+# scripts change (they pin the model's commit).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Rust toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: wasm-bindgen version from Cargo.lock
+        id: bindgen
+        run: echo "version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/wasm-bindgen-${{ steps.bindgen.outputs.version }}
+          key: wasm-bindgen-${{ steps.bindgen.outputs.version }}
+
+      - name: wasm-bindgen-cli
+        env:
+          VERSION: ${{ steps.bindgen.outputs.version }}
+        run: |
+          root="$HOME/.local/share/wasm-bindgen-$VERSION"
+          test -x "$root/bin/wasm-bindgen" || cargo install wasm-bindgen-cli --version "$VERSION" --locked --root "$root"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: model-${{ hashFiles('scripts/export-model.sh', 'scripts/export_model.py') }}
+
+      - name: Export the model
+        run: test -f models/ner.onnx || scripts/export-model.sh
+
+      - name: Tesseract.js and its language data
+        run: scripts/fetch-ocr.sh
+
+      - name: Unit tests
+        run: cargo test-native
+
+      - name: Build
+        run: ./build-web.sh
+
+      - name: Smoke test with the model
+        run: node scripts/smoke-test.mjs
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
