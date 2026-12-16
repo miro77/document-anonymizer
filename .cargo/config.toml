@@ -1,0 +1,14 @@
+# The anonymizer is built for the browser.
+[build]
+target = "wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+rustflags = [
+  "-Ctarget-feature=+simd128",
+  # getrandom 0.3 picks its browser backend from this cfg.
+  '--cfg=getrandom_backend="wasm_js"',
+]
+
+# The unit tests run natively: `cargo test-native`.
+[alias]
+test-native = "test -p anon-core --target x86_64-unknown-linux-gnu"

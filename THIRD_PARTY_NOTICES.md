@@ -1,0 +1,73 @@
+# Third-party notices
+
+`anon-core/src/rules.rs` contains patterns, context words and checksum
+algorithms ported from the predefined recognizers of Microsoft Presidio
+(presidio-analyzer 2.2.366, https://github.com/microsoft/presidio), under
+the following license:
+
+```
+The MIT License (MIT)
+
+Copyright (c) Presidio Contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## MASCHERA's model
+
+The default NER model, which `scripts/export-model.sh` downloads and converts
+and the app serves from `models/`, is `semprerudi/maschera-ch-v71f`
+(https://huggingface.co/semprerudi/maschera-ch-v71f), from MASCHERA
+(https://github.com/semprerudi/maschera). `anon-core/src/ner.rs` names its
+tags, and `anon-core/src/lib.rs` follows its document propagation. It is
+built on jhu-clsp/mmBERT-base (MIT). Its weights and MASCHERA's source code
+are under the MIT license:
+
+```
+MIT License
+
+Copyright (c) 2026 Rodolfo Semprevivo
+Copyright (c) 2026 Simone Rizzo — Rizzo AI Academy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The model was trained on synthetic text made from open data of the Swiss
+Confederation, which asks for its sources to be named: surnames and given
+names from the Federal Statistical Office (BFS); localities, postcodes and
+streets from the Federal Office of Topography (swisstopo); places of origin
+from the Federal Office of Justice (BJ/EJPD, eCH-0135); company names from
+Zefix/EHRA via LINDAS; job titles from the BFS's CH-ISCO-19 and, in English,
+from ESCO, the classification of the European Commission.

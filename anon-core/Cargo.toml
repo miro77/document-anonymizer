@@ -1,0 +1,19 @@
+[package]
+name = "anon-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[features]
+default = ["ner"]
+ner = ["dep:tract-onnx", "dep:tokenizers", "dep:serde_json"]
+
+[dependencies]
+anyhow = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+quick-xml = "0.38"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+serde_json = { version = "1", optional = true }
+tract-onnx = { version = "0.21", optional = true }
+tokenizers = { version = "0.21", optional = true, default-features = false, features = ["unstable_wasm"] }
