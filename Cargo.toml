@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["anon-core"]
+members = ["anon-core", "anon-web"]
 
 [profile.release]
 opt-level = 3

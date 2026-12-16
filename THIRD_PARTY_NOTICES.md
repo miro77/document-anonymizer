@@ -71,3 +71,15 @@ streets from the Federal Office of Topography (swisstopo); places of origin
 from the Federal Office of Justice (BJ/EJPD, eCH-0135); company names from
 Zefix/EHRA via LINDAS; job titles from the BFS's CH-ISCO-19 and, in English,
 from ESCO, the classification of the European Commission.
+
+## Tesseract.js and Tesseract
+
+For images, the app serves Tesseract.js 7.0.0 and tesseract.js-core 7.0.0
+(https://github.com/naptha/tesseract.js, Tesseract compiled to
+WebAssembly; Tesseract: https://github.com/tesseract-ocr/tesseract) and the
+German, French, Italian and English language data of tessdata_best
+(https://github.com/tesseract-ocr/tessdata_best, from the
+@tesseract.js-data packages, which are MIT). `scripts/fetch-ocr.sh`
+downloads them; none of them is in this repository. They are under the
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0); the
+license of Tesseract.js is copied to `dist/ocr/LICENSE-tesseract.js.md`.

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document Anonymizer</title>
+  <meta name="description" content="Replaces names, addresses, IDs and other personal data in Word and text documents and images, on this device.">
+  <meta name="theme-color" content="#1f3a5f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/192.png">
+  <link rel="apple-touch-icon" href="icons/180.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Document Anonymizer</h1>
+    <span id="model-status" class="pill">Starting…</span>
+    <button id="install" hidden>Install app</button>
+  </header>
+
+  <main>
+    <section id="input">
+      <h2>1. Document</h2>
+      <label id="drop" class="drop">
+        <input id="file" type="file" accept=".docx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">
+        <span>Drop a <b>.docx</b>, <b>.txt</b> or image file here, or click to choose one.<br>
+          A screenshot can be pasted with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</span>
+      </label>
+      <button id="paste-image" class="paste-image">Paste screenshot</button>
+      <details>
+        <summary>…or paste text</summary>
+        <textarea id="paste" rows="8" placeholder="Text to anonymize"></textarea>
+        <button id="run-paste">Anonymize text</button>
+      </details>
+      <p id="file-name" class="muted"></p>
+    </section>
+
+    <section id="review" hidden>
+      <h2>2. Review</h2>
+      <ul id="warnings" class="warnings"></ul>
+      <p class="muted">Tick <b>keep</b> for anything that should stay. Add what was missed below, one term per line. Then apply.</p>
+      <table>
+        <thead><tr><th>Keep</th><th>Found</th><th>Replaced by</th></tr></thead>
+        <tbody id="entities"></tbody>
+      </table>
+      <label for="terms">Also remove</label>
+      <textarea id="terms" rows="3" placeholder="One term per line, e.g. a customer number or a nickname"></textarea>
+      <button id="apply">Apply changes</button>
+    </section>
+
+    <section id="output" hidden>
+      <h2>3. Result</h2>
+      <div class="actions">
+        <button id="download" class="primary">Download</button>
+        <button id="copy-text">Copy text</button>
+        <button id="download-text" hidden>Download text</button>
+        <span id="copy-status" class="muted" role="status"></span>
+      </div>
+      <img id="image-preview" alt="The image with the personal data blacked out" hidden>
+      <h3 id="text-heading" hidden>Text read from the image, anonymized</h3>
+      <pre id="preview"></pre>
+      <details id="ocr-raw-box" hidden>
+        <summary>Text as OCR read it, before anonymizing (contains the personal data)</summary>
+        <p class="muted">To check what OCR read: a word it misread may have been missed. This text is not part of any download.</p>
+        <pre id="ocr-raw"></pre>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p>Documents are processed on this device and never sent anywhere. Check the result before you share it: no detector finds everything.
+      Placeholders count as pseudonymization under GDPR, not anonymization.</p>
+  </footer>
+</body>
+</html>

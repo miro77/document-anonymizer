@@ -1,0 +1,19 @@
+[package]
+name = "anon-web"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anon-core = { path = "../anon-core" }
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"
+js-sys = "0.3"
+# Browser backends for the random number crates that tract and tokenizers use.
+getrandom = { version = "0.3", features = ["wasm_js"] }
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
