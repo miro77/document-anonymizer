@@ -43,14 +43,14 @@
     <section id="review" hidden>
       <h2>2. Review</h2>
       <ul id="warnings" class="warnings"></ul>
-      <p class="muted">Tick <b>keep</b> for anything that should stay. Add what was missed below, one term per line. Then apply.</p>
+      <p class="muted">Tick <b>keep</b> for anything that should stay: the result updates. Add what was missed below, one term per line, then apply.</p>
       <table>
         <thead><tr><th>Keep</th><th>Found</th><th>Replaced by</th></tr></thead>
         <tbody id="entities"></tbody>
       </table>
       <label for="terms">Also remove</label>
       <textarea id="terms" rows="3" placeholder="One term per line, e.g. a customer number or a nickname"></textarea>
-      <button id="apply">Apply changes</button>
+      <button id="apply">Apply added terms</button>
     </section>
 
     <section id="output" hidden>
@@ -68,6 +68,22 @@
         <summary id="ocr-raw-summary">Text as OCR read it, before anonymizing (contains the personal data)</summary>
         <p class="muted">To check what was read: a word that was misread may have been missed. This text is not part of any download.</p>
         <pre id="ocr-raw"></pre>
+      </details>
+      <details id="train-box" hidden>
+        <summary>Help improve the model</summary>
+        <p class="muted">Makes a file of the sentences you corrected (what you kept, and what you added
+          to remove), with made-up values in place of the personal data, for the people who train the
+          model. Nothing is sent: you download the file and decide whether to pass it on.</p>
+        <div id="train-terms"></div>
+        <p id="train-count" class="muted"></p>
+        <pre id="train-preview"></pre>
+        <p class="train-warning">Read the file before you pass it on. Personal data that was neither found
+          nor added by you is still in it as it was.</p>
+        <div class="actions">
+          <button id="train-email" class="primary">Send by e-mail…</button>
+          <button id="train-download">Download training file</button>
+        </div>
+        <p id="train-status" class="muted" role="status"></p>
       </details>
     </section>
   </main>

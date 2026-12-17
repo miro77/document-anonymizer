@@ -4,6 +4,7 @@
 
 import { hasFormattingMarks, loadImage, recognize, redact } from "./ocr.js";
 import { readPdf, redactPdf } from "./pdf.js";
+import { KINDS, buildExamples, toJsonl } from "./training.js";
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker("worker.js", { type: "module" });
@@ -11,6 +12,10 @@ const worker = new Worker("worker.js", { type: "module" });
 let current = null;   // { kind: "docx" | "text" | "image" | "pdf", name, data }; for an image, data is
                       // { canvas, lines }, for a PDF { bytes, pdf } (pdf: readPdf's result, once read)
 let lastResult = null;
+let lastKeep = [];
+let keptKinds = new Map();   // text the reviewer kept -> the kind it was found as
+let termKinds = new Map();   // term the reviewer added -> the kind they chose for it
+let modelVersion = "none";
 let nextId = 1;
 const pending = new Map();
 
@@ -28,7 +33,8 @@ worker.onmessage = ({ data }) => {
   data.type === "error" ? p.reject(new Error(data.message)) : p.resolve(data);
 };
 
-function showStatus({ state, loaded, total, message }) {
+function showStatus({ state, loaded, total, message, model }) {
+  if (state === "ready") modelVersion = model;
   const pill = $("model-status");
   pill.className = `pill ${state}`;
   pill.textContent = {
@@ -49,6 +55,8 @@ const IMAGE = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 async function openFile(file) {
   const name = file.name.toLowerCase();
   if (current?.kind === "pdf") current.data.pdf?.doc.destroy();
+  keptKinds = new Map();
+  termKinds = new Map();
   if (file.type.startsWith("image/") || IMAGE.test(name)) {
     try {
       current = { kind: "image", name: file.name, data: { canvas: await loadImage(file), lines: null } };
@@ -78,6 +86,8 @@ drop.addEventListener("drop", (e) => {
 });
 $("run-paste").addEventListener("click", () => {
   current = { kind: "text", name: "pasted text", data: $("paste").value };
+  keptKinds = new Map();
+  termKinds = new Map();
   $("file-name").textContent = "";
   run([]);
 });
@@ -123,12 +133,20 @@ if ("launchQueue" in window) {
 
 // --- anonymize and review ----------------------------------------------------
 
+let running = false;
+let queued = null;   // keep list of a run asked for while one was going
+
 async function run(keep) {
   if (!current) return;
+  if (running) {
+    queued = keep;
+    return;
+  }
+  running = true;
   const terms = $("terms").value.split("\n").map((t) => t.trim()).filter(Boolean);
   document.body.classList.add("busy");
   try {
-    // Send a copy: the original stays here for "Apply changes".
+    // Send a copy: the original stays here for each change in the review.
     lastResult = current.kind === "image"
       ? await runImage(current.data, keep, terms)
       : current.kind === "pdf"
@@ -141,10 +159,16 @@ async function run(keep) {
     alert(`Could not anonymize ${current.name}:\n${e.message}`);
   } finally {
     document.body.classList.remove("busy");
+    running = false;
+  }
+  if (queued) {
+    const next = queued;
+    queued = null;
+    run(next);
   }
 }
 
-// OCR once per image; "Apply changes" only runs the anonymizer again.
+// OCR once per image; a change in the review only runs the anonymizer again.
 async function runImage(image, keep, terms) {
   if (!image.lines) {
     const label = $("file-name").textContent;
@@ -175,7 +199,7 @@ async function runImage(image, keep, terms) {
   return { ...result, warnings, images: [redact(image.canvas, image.lines, result.words)] };
 }
 
-// A PDF is read once (text layer, OCR for scans); "Apply changes" runs the
+// A PDF is read once (text layer, OCR for scans); a change in the review runs the
 // anonymizer again and draws the pages anew.
 async function runPdf(data, keep, terms) {
   const label = $("file-name").textContent;
@@ -248,6 +272,8 @@ function render(result, keep) {
     : current.kind === "pdf" ? current.data.pdf.pages.map((p) => ocrText(p.lines)).join("\n\n") : "";
   $("copy-status").textContent = "";
   $("download").textContent = { image: "Download image", pdf: "Download PDF", docx: "Download document", text: "Download" }[current.kind];
+  lastKeep = keep;
+  showTraining();
 }
 
 // The recognized lines as text: the lines of a paragraph as OCR found them,
@@ -286,9 +312,124 @@ function showPreview(text) {
   pre.append(text.slice(pos));
 }
 
-$("apply").addEventListener("click", () => {
+function applyReview() {
+  clearTimeout(tickTimer);
   const keep = [...document.querySelectorAll("#entities input:checked")].map((b) => b.dataset.text);
+  // What each kept text was found as, for the training file.
+  for (const e of lastResult?.entities ?? []) if (keep.includes(e.text) && !keptKinds.has(e.text)) keptKinds.set(e.text, e.kind);
   run(keep);
+}
+
+$("apply").addEventListener("click", applyReview);
+
+// Ticking or unticking "keep" updates the result at once; a short pause
+// first, so that several ticks in a row make one run.
+let tickTimer = null;
+$("entities").addEventListener("change", (e) => {
+  if (e.target.type !== "checkbox") return;
+  clearTimeout(tickTimer);
+  tickTimer = setTimeout(applyReview, 400);
+});
+
+// --- training file -------------------------------------------------------------
+
+// Where training files go. A placeholder for now: put the team's address here.
+const TRAINING_EMAIL = "training@example.com";
+
+const KIND_NAMES = {
+  person: "Person", org: "Organization", location: "Place", address: "Address", email: "E-mail",
+  phone: "Phone", iban: "IBAN", id: "ID number", date: "Date", url: "URL", ip: "IP address",
+  mac: "MAC address", card: "Credit card", amount: "Amount", job: "Job title", relation: "Family role",
+  attribute: "Other attribute (age, religion, ...)",
+};
+
+// Shown when the reviewer corrected something: a kind to choose for each
+// added term, and the file as it would be downloaded.
+function showTraining() {
+  const terms = (lastResult?.entities ?? []).filter((e) => e.kind === "term");
+  const box = $("train-box");
+  box.hidden = !terms.length && !lastKeep.length;
+  if (box.hidden) return;
+  const list = $("train-terms");
+  list.replaceChildren(...terms.map((t) => {
+    const select = document.createElement("select");
+    select.append(
+      new Option("Choose what it is…", ""),
+      ...KINDS.map((k) => new Option(KIND_NAMES[k], k)),
+      new Option("Leave its sentences out", "skip"),
+    );
+    select.value = termKinds.get(t.text) ?? "";
+    select.addEventListener("change", () => {
+      termKinds.set(t.text, select.value);
+      updateTraining();
+    });
+    const label = document.createElement("label");
+    label.append(Object.assign(document.createElement("span"), { textContent: `You added: ${t.text}` }), select);
+    return label;
+  }));
+  updateTraining();
+}
+
+function trainingExamples() {
+  const terms = lastResult.entities.filter((e) => e.kind === "term");
+  return buildExamples({
+    text: lastResult.text,
+    entities: lastResult.entities,
+    kept: lastKeep.map((text) => ({ text, kind: keptKinds.get(text) ?? null })),
+    termKinds: new Map(terms.map((t) => [t.replacement, termKinds.get(t.text) ?? ""])),
+    model: modelVersion,
+  });
+}
+
+function updateTraining() {
+  const terms = lastResult.entities.filter((e) => e.kind === "term");
+  const open = terms.filter((t) => !termKinds.get(t.text)).length;
+  const examples = trainingExamples();
+  $("train-preview").textContent = toJsonl(examples);
+  $("train-status").textContent = "";
+  $("train-count").textContent = open
+    ? `Choose what each added term is (or leave its sentences out): ${open} left.`
+    : `${examples.length} sentence${examples.length === 1 ? "" : "s"}${examples.length ? ", made-up values in place of the personal data:" : "."}`;
+  $("train-download").disabled = $("train-email").disabled = !!open || !examples.length;
+}
+
+// The file as shown in the preview: that is what the reviewer read.
+function trainingFile() {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  return new File([$("train-preview").textContent], `training-${stamp}.jsonl`, { type: "text/plain" });
+}
+
+function downloadFile(file) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+$("train-download").addEventListener("click", () => downloadFile(trainingFile()));
+
+// By e-mail: where the system can share files (phones, Chrome and Edge on
+// Windows and macOS), its share menu opens with the file attached. Elsewhere
+// the file is downloaded and a new e-mail opens, to attach it to. Nothing is
+// sent until the user sends the e-mail.
+$("train-email").addEventListener("click", async () => {
+  const file = trainingFile();
+  const subject = `Anonymizer training data (model ${modelVersion})`;
+  const body = `Training file of the Document Anonymizer: corrected sentences, with made-up values in place of the personal data.\nTo: ${TRAINING_EMAIL}`;
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: subject, text: body });
+      $("train-status").textContent = `Choose your e-mail app and send it to ${TRAINING_EMAIL}.`;
+      return;
+    } catch (e) {
+      if (e.name === "AbortError") return; // the user closed the share menu
+    }
+  }
+  downloadFile(file);
+  const mail = `mailto:${TRAINING_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
+    `Please attach ${file.name} (just downloaded) to this e-mail.\n\nIt holds the sentences I corrected in the Document Anonymizer, with made-up values in place of the personal data.`,
+  )}`;
+  Object.assign(document.createElement("a"), { href: mail }).click();
+  $("train-status").textContent = `Downloaded ${file.name}. Attach it to the new e-mail to ${TRAINING_EMAIL}. No e-mail opened? Send the file to that address yourself.`;
 });
 
 $("download").addEventListener("click", async () => {

@@ -40,8 +40,9 @@ screenshot" button (the browser may ask to allow reading the clipboard).
 Tesseract.js (OCR, in
 WebAssembly, with German, French, Italian and English) reads the text; the
 same rules and model find the personal data in it; each word they cover gets
-a black box with its placeholder, where the placeholder fits. The review table
-and "Apply changes" work as for documents (the image is read only once). The
+a black box with its placeholder, where the placeholder fits. The review
+works as for documents: ticking **keep** redraws the boxes at once, and added
+terms are applied with "Apply added terms" (the image is read only once). The
 download is a PNG of the redacted image, drawn anew, so the original's
 metadata (EXIF: camera, place, time) is not in it. Below the image is the
 text OCR read, anonymized, to copy (for an AI tool, say) or download as
@@ -119,6 +120,47 @@ signature, a photo of an ID card, a logo) is not read, unless the PDF has a
 text layer for it, as a scan made searchable has; the app names the pages
 that have pictures. Password-protected PDFs have to be saved without the
 password first.
+
+## Helping to improve the model
+
+Once the reviewer has corrected something, by ticking **keep** or adding a
+term under **Also remove**, "Help improve the model" below the result makes a
+training file of the sentences with a correction in them. For each added
+term the reviewer says what it is (person, address, ID number…) or leaves its
+sentences out. Nothing is sent by the app: the reviewer downloads the file or
+uses "Send by e-mail…". Where the system can share files (phones, Chrome and
+Edge on Windows and macOS), that opens its share menu with the file attached;
+elsewhere it downloads the file and opens a new e-mail to attach it to, with
+the address and the model version in the subject filled in. The address is
+`TRAINING_EMAIL` in `web/app.js`, for now the placeholder
+`training@example.com`.
+
+The file is built from the anonymized text, so no found value is copied into
+it: each placeholder becomes a made-up value of its kind (names, places and
+companies from short lists, numbers in the same format with other digits),
+the same one each time in a file. One JSON object per line:
+
+```json
+{"text": "Ihr Ansprechpartner ist Luca Lehmann von der Lindenhof Consulting GmbH in München.",
+ "entities": [{"start": 24, "end": 36, "kind": "person"}, {"start": 45, "end": 70, "kind": "org"}],
+ "corrections": [{"type": "not_personal", "start": 74, "end": 81, "found_as": "location"}],
+ "model": "d34cda4fe23d"}
+```
+
+`start` and `end` count Unicode code points (Python string indices).
+`entities` are everything labelled personal in the sentence; `corrections`
+say what the reviewer changed: `missed` (added, with the kind chosen) or
+`not_personal` (kept, with the kind it was found as). Kinds are the app's
+placeholders, coarser than the model's 47 tags: training on them needs a
+mapping to the tags. `model` is the version of the model that made the
+mistakes. A kept text may have been found by a rule, not the model; the file
+does not say which. The file has only the corrected sentences, about 1 to 3
+KB per page.
+
+What the reviewer neither found nor added stays in the sentences as it was,
+and so does a kept text, which may hold a name when the model cut a span
+wrongly ("Thomas Becker von der Beispiel GmbH"). The page shows the file
+before it is downloaded, and says to read it.
 
 ## Build and run
 
@@ -246,6 +288,7 @@ anon-web/       wasm-bindgen API for the browser (Engine: loadModel, anonymizeTe
 .github/        workflow that builds, tests and publishes the app to GitHub Pages
 web/            the PWA: page, worker running the wasm, ocr.js (Tesseract.js, black boxes),
                 pdf.js (pdf.js: text positions, drawing pages, writing the redacted PDF),
+                training.js (the training file of corrected sentences),
                 service worker, manifest, icons
 ocr/            package.json and lock file of Tesseract.js, its language data and pdf.js
 scripts/        model export, sample documents, smoke test, icon drawing

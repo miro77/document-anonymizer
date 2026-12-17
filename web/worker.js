@@ -12,7 +12,7 @@ const MODEL_VERSION = "__MODEL_VERSION__";
 const MODEL_CACHE = `models-${MODEL_VERSION}`;
 const FILES = ["models/config.json", "models/tokenizer.json", "models/ner.onnx"];
 
-const status = (state, extra = {}) => postMessage({ type: "status", state, ...extra });
+const status = (state, extra = {}) => postMessage({ type: "status", state, model: MODEL_VERSION, ...extra });
 
 const ready = (async () => {
   await init();
