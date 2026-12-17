@@ -134,6 +134,8 @@ if ("launchQueue" in window) {
 // --- anonymize and review ----------------------------------------------------
 
 let running = false;
+let appliedTerms = "";   // the terms of the last run, to skip runs that change nothing
+const readTerms = () => $("terms").value.split("\n").map((t) => t.trim()).filter(Boolean);
 let queued = null;   // keep list of a run asked for while one was going
 
 async function run(keep) {
@@ -143,7 +145,8 @@ async function run(keep) {
     return;
   }
   running = true;
-  const terms = $("terms").value.split("\n").map((t) => t.trim()).filter(Boolean);
+  const terms = readTerms();
+  appliedTerms = terms.join("\n");
   document.body.classList.add("busy");
   try {
     // Send a copy: the original stays here for each change in the review.
@@ -320,8 +323,6 @@ function applyReview() {
   run(keep);
 }
 
-$("apply").addEventListener("click", applyReview);
-
 // Ticking or unticking "keep" updates the result at once; a short pause
 // first, so that several ticks in a row make one run.
 let tickTimer = null;
@@ -329,6 +330,17 @@ $("entities").addEventListener("change", (e) => {
   if (e.target.type !== "checkbox") return;
   clearTimeout(tickTimer);
   tickTimer = setTimeout(applyReview, 400);
+});
+
+// So does a term added under "Also remove", once typing stops for a second
+// (or the box is left), if the list of terms changed.
+const termsChanged = () => current && readTerms().join("\n") !== appliedTerms;
+$("terms").addEventListener("input", () => {
+  clearTimeout(tickTimer);
+  tickTimer = setTimeout(() => termsChanged() && applyReview(), 1000);
+});
+$("terms").addEventListener("blur", () => {
+  if (termsChanged()) applyReview();
 });
 
 // --- training file -------------------------------------------------------------

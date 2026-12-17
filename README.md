@@ -41,8 +41,8 @@ Tesseract.js (OCR, in
 WebAssembly, with German, French, Italian and English) reads the text; the
 same rules and model find the personal data in it; each word they cover gets
 a black box with its placeholder, where the placeholder fits. The review
-works as for documents: ticking **keep** redraws the boxes at once, and added
-terms are applied with "Apply added terms" (the image is read only once). The
+works as for documents: ticking **keep** or adding a term under **Also
+remove** redraws the boxes at once (the image is read only once). The
 download is a PNG of the redacted image, drawn anew, so the original's
 metadata (EXIF: camera, place, time) is not in it. Below the image is the
 text OCR read, anonymized, to copy (for an AI tool, say) or download as
