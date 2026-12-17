@@ -17,6 +17,7 @@ class Handler(SimpleHTTPRequestHandler):
         **SimpleHTTPRequestHandler.extensions_map,
         ".wasm": "application/wasm",
         ".js": "text/javascript",
+        ".mjs": "text/javascript",
         ".json": "application/json",
         ".onnx": "application/octet-stream",
     }

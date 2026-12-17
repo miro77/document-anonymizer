@@ -1,7 +1,7 @@
 {
   "name": "Document Anonymizer",
   "short_name": "Anonymizer",
-  "description": "Replaces names, addresses, IDs and other personal data in Word and text documents and images, on this device.",
+  "description": "Replaces names, addresses, IDs and other personal data in Word, PDF and text documents and images, on this device.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -18,6 +18,7 @@
       "action": "./",
       "accept": {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/pdf": [".pdf"],
         "text/plain": [".txt"],
         "image/png": [".png"],
         "image/jpeg": [".jpg", ".jpeg"],

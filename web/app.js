@@ -1,13 +1,15 @@
 // The page: file input, review table and download. The anonymizer runs in
 // worker.js so that the page stays responsive; text in images is read by
-// ocr.js.
+// ocr.js, PDF files by pdf.js.
 
 import { hasFormattingMarks, loadImage, recognize, redact } from "./ocr.js";
+import { readPdf, redactPdf } from "./pdf.js";
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker("worker.js", { type: "module" });
 
-let current = null;   // { kind: "docx" | "text" | "image", name, data }; for an image, data is { canvas, lines }
+let current = null;   // { kind: "docx" | "text" | "image" | "pdf", name, data }; for an image, data is
+                      // { canvas, lines }, for a PDF { bytes, pdf } (pdf: readPdf's result, once read)
 let lastResult = null;
 let nextId = 1;
 const pending = new Map();
@@ -46,12 +48,15 @@ const IMAGE = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 
 async function openFile(file) {
   const name = file.name.toLowerCase();
+  if (current?.kind === "pdf") current.data.pdf?.doc.destroy();
   if (file.type.startsWith("image/") || IMAGE.test(name)) {
     try {
       current = { kind: "image", name: file.name, data: { canvas: await loadImage(file), lines: null } };
     } catch (e) {
       return alert(`Could not open ${file.name} as an image:\n${e.message}`);
     }
+  } else if (file.type === "application/pdf" || name.endsWith(".pdf")) {
+    current = { kind: "pdf", name: file.name, data: { bytes: new Uint8Array(await file.arrayBuffer()), pdf: null } };
   } else if (name.endsWith(".docx")) {
     current = { kind: "docx", name: file.name, data: new Uint8Array(await file.arrayBuffer()) };
   } else {
@@ -126,9 +131,11 @@ async function run(keep) {
     // Send a copy: the original stays here for "Apply changes".
     lastResult = current.kind === "image"
       ? await runImage(current.data, keep, terms)
-      : current.kind === "docx"
-        ? await call({ type: "docx", bytes: current.data.slice(), keep, terms })
-        : await call({ type: "text", text: current.data, keep, terms });
+      : current.kind === "pdf"
+        ? await runPdf(current.data, keep, terms)
+        : current.kind === "docx"
+          ? await call({ type: "docx", bytes: current.data.slice(), keep, terms })
+          : await call({ type: "text", text: current.data, keep, terms });
     render(lastResult, keep);
   } catch (e) {
     alert(`Could not anonymize ${current.name}:\n${e.message}`);
@@ -165,7 +172,48 @@ async function runImage(image, keep, terms) {
     );
   }
   if (unsure) warnings.push(`${unsure} of ${words.length} words were hard to read; a misread number may have been missed.`);
-  return { ...result, warnings, canvas: redact(image.canvas, image.lines, result.words) };
+  return { ...result, warnings, images: [redact(image.canvas, image.lines, result.words)] };
+}
+
+// A PDF is read once (text layer, OCR for scans); "Apply changes" runs the
+// anonymizer again and draws the pages anew.
+async function runPdf(data, keep, terms) {
+  const label = $("file-name").textContent;
+  const progress = (m) => { $("file-name").textContent = `${label}: ${m}`; };
+  try {
+    // pdf.js takes the buffer it is given: give it a copy.
+    data.pdf ??= await readPdf(data.bytes.slice(), progress);
+    const { pages } = data.pdf;
+    const lines = pages.flatMap((p) => p.lines);
+    const result = await call({
+      type: "words",
+      lines: lines.map((line) => line.map((w) => w.text)),
+      paragraphStarts: lines.map((line) => line.paragraphStart),
+      keep,
+      terms,
+    });
+    const { pdf, previews } = await redactPdf(data.pdf, result.words, progress);
+
+    const list = (f) => pages.flatMap((p, i) => (f(p) ? [i + 1] : [])).join(", ");
+    const scanned = list((p) => p.ocr);
+    const withImages = list((p) => p.images && !p.ocr);
+    const ocrWords = pages.filter((p) => p.ocr).flatMap((p) => p.lines.flat());
+    const unsure = ocrWords.filter((w) => w.confidence < 60).length;
+    const warnings = [
+      "The download is a new PDF made of pictures of the pages, with the personal data blacked out. " +
+      "Its text can't be selected or searched, and links, form fields, bookmarks, attachments and metadata are left out. " +
+      "Use \"Copy text\" for the anonymized text.",
+    ];
+    if (!lines.length) warnings.unshift("No text found in the PDF.");
+    if (scanned) warnings.push(`Read by OCR, as they have no text layer: page ${scanned}. Check them for anything it could not read, such as handwriting, small or faint text, logos and stamps.`);
+    if (unsure) warnings.push(`${unsure} of ${ocrWords.length} words read by OCR were hard to read; a misread number may have been missed.`);
+    if (withImages) {
+      warnings.push(`Page ${withImages} ${withImages.includes(",") ? "have" : "has"} images: text in them was checked only where the PDF has a text layer for it (a scan made searchable). Look at them before you pass the file on.`);
+    }
+    return { ...result, warnings, bytes: pdf, images: previews };
+  } finally {
+    $("file-name").textContent = label;
+  }
 }
 
 function render(result, keep) {
@@ -189,12 +237,17 @@ function render(result, keep) {
   for (const k of keep) addRow(k, "(kept)", true);
 
   showPreview(result.text);
-  showImage(result.canvas);
-  const image = current.kind === "image";
+  showImages(result.images ?? []);
+  const image = current.kind === "image" || current.kind === "pdf";
   $("text-heading").hidden = $("download-text").hidden = $("ocr-raw-box").hidden = !image;
-  $("ocr-raw").textContent = image ? ocrText(current.data.lines) : "";
+  $("text-heading").textContent = current.kind === "pdf" ? "Text of the PDF, anonymized" : "Text read from the image, anonymized";
+  $("ocr-raw-summary").textContent = current.kind === "pdf"
+    ? "Text of the PDF as read, before anonymizing (contains the personal data)"
+    : "Text as OCR read it, before anonymizing (contains the personal data)";
+  $("ocr-raw").textContent = current.kind === "image" ? ocrText(current.data.lines)
+    : current.kind === "pdf" ? current.data.pdf.pages.map((p) => ocrText(p.lines)).join("\n\n") : "";
   $("copy-status").textContent = "";
-  $("download").textContent = { image: "Download image", docx: "Download document", text: "Download" }[current.kind];
+  $("download").textContent = { image: "Download image", pdf: "Download PDF", docx: "Download document", text: "Download" }[current.kind];
 }
 
 // The recognized lines as text: the lines of a paragraph as OCR found them,
@@ -205,12 +258,20 @@ function ocrText(lines) {
     .join("\n");
 }
 
-function showImage(canvas) {
-  const img = $("image-preview");
-  if (img.src) URL.revokeObjectURL(img.src);
-  img.hidden = !canvas;
-  img.removeAttribute("src");
-  canvas?.toBlob((blob) => { img.src = URL.createObjectURL(blob); }, "image/png");
+// The redacted image, or the pages of a PDF: canvases or image blobs.
+function showImages(images) {
+  const box = $("images");
+  for (const img of box.querySelectorAll("img")) URL.revokeObjectURL(img.src);
+  box.replaceChildren();
+  box.hidden = !images.length;
+  images.forEach((image, i) => {
+    const img = Object.assign(document.createElement("img"), {
+      alt: images.length > 1 ? `Page ${i + 1}, with the personal data blacked out` : "The image with the personal data blacked out",
+    });
+    box.append(img);
+    if (image instanceof Blob) img.src = URL.createObjectURL(image);
+    else image.toBlob((blob) => { img.src = URL.createObjectURL(blob); }, "image/png");
+  });
 }
 
 function showPreview(text) {
@@ -235,10 +296,12 @@ $("download").addEventListener("click", async () => {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
   // Not the original file name: names often appear in it.
   const [blob, name] = current.kind === "image"
-    ? [await new Promise((r) => lastResult.canvas.toBlob(r, "image/png")), `anonymized-${stamp}.png`]
-    : current.kind === "docx"
-      ? [new Blob([lastResult.bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), `anonymized-${stamp}.docx`]
-      : [new Blob([lastResult.text], { type: "text/plain;charset=utf-8" }), `anonymized-${stamp}.txt`];
+    ? [await new Promise((r) => lastResult.images[0].toBlob(r, "image/png")), `anonymized-${stamp}.png`]
+    : current.kind === "pdf"
+      ? [new Blob([lastResult.bytes], { type: "application/pdf" }), `anonymized-${stamp}.pdf`]
+      : current.kind === "docx"
+        ? [new Blob([lastResult.bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), `anonymized-${stamp}.docx`]
+        : [new Blob([lastResult.text], { type: "text/plain;charset=utf-8" }), `anonymized-${stamp}.txt`];
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);

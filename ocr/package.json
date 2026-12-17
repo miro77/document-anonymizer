@@ -1,14 +1,15 @@
 {
   "name": "anonymizer-ocr",
   "private": true,
-  "description": "Tesseract.js and its language data for reading text in images; scripts/fetch-ocr.sh installs them, build-web.sh copies them to dist/ocr/.",
+  "description": "Tesseract.js and its language data for reading text in images, and pdf.js for PDF files; scripts/fetch-ocr.sh installs them, build-web.sh copies them to dist/ocr/ and dist/pdf/.",
   "license": "Apache-2.0",
   "dependencies": {
-    "tesseract.js": "7.0.0",
-    "tesseract.js-core": "7.0.0",
     "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/fra": "1.0.0",
     "@tesseract.js-data/ita": "1.0.0",
-    "@tesseract.js-data/eng": "1.0.0"
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   }
 }

@@ -2,7 +2,7 @@
 
 A web app that replaces personal data in Word (`.docx`) and text documents
 with placeholders such as `[PERSON_1]`, `[IBAN_2]` or `[ADDRESS_1]`, and
-blacks it out in images and screenshots. It runs
+blacks it out in PDF files, images and screenshots. It runs
 entirely in the browser: the anonymizer is Rust compiled to WebAssembly, the
 documents never leave the device, and once loaded it works offline. It can be
 installed from the browser like an app.
@@ -94,6 +94,32 @@ checked; the app warns when a document has any.
 
 Without a model the app runs on the rules alone and says so in the header.
 
+## PDF files
+
+pdf.js (Mozilla's PDF reader, running in the browser) draws each page and
+gives the text on it with its position, so a born-digital PDF is read exactly,
+with no OCR. A page with no text, such as a scan or text drawn as outlines,
+is read by OCR as an image is. The text shown in filled-in form fields and annotations (free
+text, stamps) is checked too; a field with personal data in it is blacked out
+as a whole. All pages are anonymized together, so a name gets the same
+placeholder on every page.
+
+The download is a new PDF made only of pictures of the pages (JPEG, 144
+dpi), with the personal data blacked out as in an image. Nothing else of the
+original goes into it: no text layer, metadata (author, title), form data,
+links, bookmarks, attachments, scripts or hidden text, so nothing that was
+blacked out can be copied out from under a box. The cost is that its text
+can't be selected or searched, and it is larger than the original. The
+anonymized text is shown below the pages, to copy or download as `.txt`.
+
+Where each word lies on the page is estimated from the width of its text
+run in a similar font, and the boxes have a margin; check that they cover
+what they should. Text in pictures on a page that also has text (a scanned
+signature, a photo of an ID card, a logo) is not read, unless the PDF has a
+text layer for it, as a scan made searchable has; the app names the pages
+that have pictures. Password-protected PDFs have to be saved without the
+password first.
+
 ## Build and run
 
 Needs Rust (rustup; `rust-toolchain.toml` picks the version and adds the
@@ -114,15 +140,19 @@ scripts/fetch-ocr.sh  # once: Tesseract.js and its language data, for images
 ```
 
 Open http://localhost:8080 in Chrome or Edge, drop
-`samples/sample-de-fr.docx` or `samples/sample-screenshot-ch.png` on the
-page, review, download.
+`samples/sample-de-fr.docx`, `samples/sample-de-fr.pdf` or
+`samples/sample-screenshot-ch.png` on the page, review, download.
 
 `scripts/fetch-ocr.sh` installs the npm packages pinned in
 `ocr/package-lock.json` into `ocr/node_modules/` (not in git, no install
 scripts run), and `build-web.sh` copies 18 MB of them to `dist/ocr/`: the
 Tesseract.js worker, its LSTM-only cores (it picks the one the browser's
 WebAssembly supports) and the language data (`4.0.0_best_int`). Without them
-the app reads no images and says so. The install
+the app reads no images and says so. It also copies 4.6 MB of pdf.js to
+`dist/pdf/`: the legacy build (the other one needs the newest browsers; pdf.js
+6 uses `Map.getOrInsertComputed`), its worker, the CMaps, the standard fonts,
+and the WebAssembly decoders for JPEG 2000 and JBIG2 scans and colour
+profiles. Without pdf.js the app reads no PDF files. The install
 button appears in the header and the address bar.
 
 To get the model (once): this downloads PyTorch and the other Python packages,
@@ -204,7 +234,7 @@ sends the same headers for development.
 Installation works in Chrome and Edge (install button, or address bar), on
 Android (browser menu → Install app) and on iOS/iPadOS (Safari → Share → Add
 to Home Screen). The installed app on Chrome and Edge also registers for
-`.docx`, `.txt`, `.png`, `.jpg` and `.webp` files ("Open with").
+`.docx`, `.pdf`, `.txt`, `.png`, `.jpg` and `.webp` files ("Open with").
 
 ## Layout
 
@@ -215,10 +245,11 @@ anon-web/       wasm-bindgen API for the browser (Engine: loadModel, anonymizeTe
                 anonymizeWords for OCR)
 .github/        workflow that builds, tests and publishes the app to GitHub Pages
 web/            the PWA: page, worker running the wasm, ocr.js (Tesseract.js, black boxes),
+                pdf.js (pdf.js: text positions, drawing pages, writing the redacted PDF),
                 service worker, manifest, icons
-ocr/            package.json and lock file of Tesseract.js and its language data
-scripts/        model export, sample document, smoke test, icon drawing
-samples/        sample-de-fr.docx, sample-screenshot-ch.png: made-up data
+ocr/            package.json and lock file of Tesseract.js, its language data and pdf.js
+scripts/        model export, sample documents, smoke test, icon drawing
+samples/        sample-de-fr.docx, sample-de-fr.pdf, sample-screenshot-ch.png: made-up data
 build-web.sh    builds dist/
 serve-web.py    development server
 nginx.conf      example production server
@@ -236,8 +267,12 @@ THIRD_PARTY_NOTICES.md  licenses of Presidio, MASCHERA's model and Tesseract
   re-identify the people from what is left. Indirect identifiers ("the only
   female engineer in Lyon") and health data are not detected; religion only
   where the model tags it.
-- Not handled: images inside a `.docx` (the app warns), embedded files, PDF,
-  spreadsheets (`.xlsx`), `.doc`.
+- Not handled: images inside a `.docx` (the app warns), embedded files,
+  spreadsheets (`.xlsx`), `.doc`. A PDF comes out as pictures of its pages,
+  without a text layer (see above).
+- A PDF of many pages needs time and memory: every page is drawn twice, once
+  to read and once to redact, and scans are read by OCR at a few seconds a
+  page.
 - The model needs roughly 1 GB of memory while it loads (download, parsed
   model, fp32 weights), which may be too much for phones. A smaller model
   (`Davlan/distilbert-base-multilingual-cased-ner-hrl`) needs about half, but
@@ -246,7 +281,8 @@ THIRD_PARTY_NOTICES.md  licenses of Presidio, MASCHERA's model and Tesseract
 - Tested in Node, with unit tests, and in headless Chromium (Playwright): the
   sample document, pasted text, and a restart with the server down, which
   runs from the service worker's cache. In Chromium the sample takes 4.8 s,
-  and the sample screenshot 2.4 s (OCR and detection).
+  the sample screenshot 2.4 s (OCR and detection), and the two-page sample
+  PDF 6.3 s (one page of text, one scanned page read by OCR).
   Firefox 161 (headless) works too, in a private window and over plain http.
   Not yet tested in Safari or on a phone.
 - In a private window Chromium refuses to keep the 309 MB model in the Cache
@@ -259,7 +295,8 @@ THIRD_PARTY_NOTICES.md  licenses of Presidio, MASCHERA's model and Tesseract
 ## License
 
 Apache License 2.0, see `LICENSE`. The rules ported from Presidio, MASCHERA's
-model and Tesseract are under their own licenses (MIT, MIT and Apache 2.0),
+model, Tesseract and pdf.js are under their own licenses (MIT, MIT, Apache 2.0
+and Apache 2.0),
 listed in `THIRD_PARTY_NOTICES.md`. The model and the OCR files are not in
 this repository: the scripts download them, and `build-web.sh` puts
 `LICENSE` and `THIRD_PARTY_NOTICES.md` into `dist/` next to them.

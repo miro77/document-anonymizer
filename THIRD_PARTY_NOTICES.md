@@ -83,3 +83,18 @@ German, French, Italian and English language data of tessdata_best
 downloads them; none of them is in this repository. They are under the
 Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0); the
 license of Tesseract.js is copied to `dist/ocr/LICENSE-tesseract.js.md`.
+
+## pdf.js
+
+For PDF files, the app serves pdf.js 6.5.438 (the legacy build of the
+pdfjs-dist package, https://github.com/mozilla/pdf.js), with its CMaps and
+standard fonts, its WebAssembly decoders for JPEG 2000 (OpenJPEG), JBIG2
+(from PDFium) and colour profiles (qcms), and a CMYK colour profile.
+`scripts/fetch-ocr.sh` downloads it; none of it is in this repository.
+pdf.js is under the Apache License 2.0; its license is copied to
+`dist/pdf/LICENSE-pdf.js`. The parts it bundles keep their own licenses,
+which `build-web.sh` copies next to them: the Foxit fonts (BSD, from PDFium)
+and the Liberation fonts (GPL 2 with the font exception) in
+`dist/pdf/standard_fonts/`, OpenJPEG (BSD 2-clause), PDFium's JBIG2
+decoder (BSD 3-clause) and qcms (MIT) in `dist/pdf/wasm/`, and the colour
+profile (CC0) in `dist/pdf/iccs/`.

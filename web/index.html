@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Document Anonymizer</title>
-  <meta name="description" content="Replaces names, addresses, IDs and other personal data in Word and text documents and images, on this device.">
+  <meta name="description" content="Replaces names, addresses, IDs and other personal data in Word, PDF and text documents and images, on this device.">
   <meta name="theme-color" content="#1f3a5f">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/192.png">
@@ -27,8 +27,8 @@
     <section id="input">
       <h2>1. Document</h2>
       <label id="drop" class="drop">
-        <input id="file" type="file" accept=".docx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">
-        <span>Drop a <b>.docx</b>, <b>.txt</b> or image file here, or click to choose one.<br>
+        <input id="file" type="file" accept=".docx,.pdf,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">
+        <span>Drop a <b>.docx</b>, <b>.pdf</b>, <b>.txt</b> or image file here, or click to choose one.<br>
           A screenshot can be pasted with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</span>
       </label>
       <button id="paste-image" class="paste-image">Paste screenshot</button>
@@ -61,12 +61,12 @@
         <button id="download-text" hidden>Download text</button>
         <span id="copy-status" class="muted" role="status"></span>
       </div>
-      <img id="image-preview" alt="The image with the personal data blacked out" hidden>
+      <div id="images" hidden></div>
       <h3 id="text-heading" hidden>Text read from the image, anonymized</h3>
       <pre id="preview"></pre>
       <details id="ocr-raw-box" hidden>
-        <summary>Text as OCR read it, before anonymizing (contains the personal data)</summary>
-        <p class="muted">To check what OCR read: a word it misread may have been missed. This text is not part of any download.</p>
+        <summary id="ocr-raw-summary">Text as OCR read it, before anonymizing (contains the personal data)</summary>
+        <p class="muted">To check what was read: a word that was misread may have been missed. This text is not part of any download.</p>
         <pre id="ocr-raw"></pre>
       </details>
     </section>
@@ -78,7 +78,7 @@
     <p><a href="https://github.com/miro77/document-anonymizer">Source code</a> ·
       <a href="https://github.com/miro77/document-anonymizer/blob/main/LICENSE">License (Apache 2.0)</a> ·
       <a href="https://github.com/miro77/document-anonymizer/blob/main/THIRD_PARTY_NOTICES.md">Third-party licenses</a>:
-      Presidio's rules, MASCHERA's model, Tesseract.</p>
+      Presidio's rules, MASCHERA's model, Tesseract, pdf.js.</p>
   </footer>
 </body>
 </html>

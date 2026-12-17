@@ -48,6 +48,23 @@ else
   echo "note: no OCR in ocr/node_modules, the app will not read images (see scripts/fetch-ocr.sh)"
 fi
 
+# PDF files, from the same install: pdf.js and its worker (the legacy build:
+# the other one needs the newest browsers), the CMaps and the 14
+# standard fonts some PDFs use without embedding them, the decoders for JPEG
+# 2000 and JBIG2 scans and for colour profiles (WebAssembly), and the CMYK
+# profile.
+pdfjs=ocr/node_modules/pdfjs-dist
+if [ -f "$pdfjs/legacy/build/pdf.worker.min.mjs" ]; then
+  mkdir -p dist/pdf/wasm
+  cp "$pdfjs/legacy/build/pdf.min.mjs" "$pdfjs/legacy/build/pdf.worker.min.mjs" dist/pdf/
+  cp "$pdfjs/LICENSE" dist/pdf/LICENSE-pdf.js
+  cp -r "$pdfjs/cmaps" "$pdfjs/standard_fonts" "$pdfjs/iccs" dist/pdf/
+  cp "$pdfjs"/wasm/{openjpeg.wasm,jbig2.wasm,qcms_bg.wasm,LICENSE_*} dist/pdf/wasm/
+  rm dist/pdf/wasm/LICENSE_*QUICKJS
+else
+  echo "note: no pdf.js in ocr/node_modules, the app will not read PDF files (see scripts/fetch-ocr.sh)"
+fi
+
 model_files=(models/config.json models/tokenizer.json models/ner.onnx)
 if ls "${model_files[@]}" >/dev/null 2>&1; then
   mkdir -p dist/models

@@ -65,11 +65,11 @@ mark { background: var(--mark); border-radius: 3px; padding: 0 2px; }
 body.busy { cursor: progress; }
 body.busy main { opacity: .6; pointer-events: none; }
 
-#image-preview {
+#images img {
   display: block; max-width: 100%; margin: 12px 0;
   border: 1px solid var(--line); border-radius: 6px;
 }
-#image-preview[hidden] { display: none; }
+#images[hidden] { display: none; }
 kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 .paste-image { margin-top: 10px; width: 100%; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
